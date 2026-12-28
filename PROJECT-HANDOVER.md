@@ -135,3 +135,18 @@ https://github.com/nextmindone-svg/maadiran-publisher/settings/secrets/actions
 - پس از ثبت Secrets، workflow از این صفحه به‌صورت دستی اجرا می‌شود: https://github.com/nextmindone-svg/maadiran-publisher/actions/workflows/deploy-worker.yml
 
 نکته: مقدار توکن و رمز را در گفت‌وگو ارسال نکنید؛ فقط در GitHub Secrets وارد کنید.
+
+
+## ۹) نتیجه اجرای نخست استقرار — ۱۴۰۵/۱۰/۰۸
+
+- پس از اعلام کاربر مبنی بر ثبت چهار Secret، workflow به‌صورت خودکار با commit جدید اجرا شد.
+- Workflow در GitHub Actions شناسایی و شروع شد؛ بنابراین فایل workflow فعال است.
+- مرحله بررسی پیش‌نیازها شکست خورد و مراحل Deploy Worker و ثبت Secretهای Worker اجرا نشدند.
+- گزارش job نشان داد متغیرهای محیطی متناظر با هر چهار Secret در runner خالی بوده‌اند؛ نخستین موردی که بررسی متوقفش کرد `CLOUDFLARE_API_TOKEN` بود.
+- این نتیجه به معنی افشای هیچ رمز یا توکنی نیست؛ مقادیر حساس در گزارش چاپ نشده‌اند.
+- هنوز معلوم نیست Secretها اصلاً در مخزن درست ذخیره نشده‌اند، به‌صورت Actions Variables به‌جای Secrets ثبت شده‌اند، یا در Environment دیگری قرار گرفته‌اند.
+- اقدام لازم: کاربر باید در بخش **Repository secrets** همین مخزن، چهار نام دقیق زیر را بررسی کند و مطمئن شود مقدار هرکدام ثبت و ذخیره شده است:
+  `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `BALE_BOT_TOKEN`, `ADMIN_PASSWORD`.
+- صفحه مورد استفاده: https://github.com/nextmindone-svg/maadiran-publisher/settings/secrets/actions
+- پس از اصلاح، با یک commit کوچک workflow دوباره اجرا می‌شود.
+- Worker هنوز deploy نشده و ارسال واقعی به بله انجام نشده است.
