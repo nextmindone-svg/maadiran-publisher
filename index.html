@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
@@ -11,35 +10,86 @@ body{margin:0;background:#0b1220;color:#fff;font-family:Tahoma,Arial;padding:20p
 main{max-width:600px;margin:35px auto;background:#172238;padding:24px;border-radius:20px}
 h1{color:#56b5ff;font-size:23px}
 p{color:#bdc9dc;line-height:2}
-textarea{width:100%;height:190px;background:#0b1425;color:white;border:1px solid #40516d;border-radius:12px;padding:14px;font:inherit}
-button{width:100%;padding:15px;margin-top:14px;border:0;border-radius:10px;background:#1686df;color:white;font-size:16px}
+textarea,input{width:100%;background:#0b1425;color:white;border:1px solid #40516d;border-radius:12px;padding:14px;font:inherit}
+textarea{height:190px}
+input{margin:8px 0 14px}
+button{width:100%;padding:15px;margin-top:14px;border:0;border-radius:10px;background:#1686df;color:white;font-size:16px;cursor:pointer}
+button:disabled{opacity:.55;cursor:wait}
 a{color:#65baff}
-#status{margin-top:15px;line-height:2}
+#status{margin-top:15px;line-height:2;white-space:pre-wrap}
+small{color:#9eafc8;line-height:2;display:block}
 </style>
 </head>
 <body>
 <main>
 <h1>مادیران بجنورد</h1>
-<p>پنل آماده‌سازی و انتشار محتوای کانال رسمی فروشگاه</p>
-<p>کانال: <a href="https://ble.ir/maadiranbojnourd" target="_blank">مشاهده کانال بله</a></p>
+<p>پنل مدیریت و انتشار محتوای کانال رسمی فروشگاه</p>
+<p>کانال: <a href="https://ble.ir/maadiranbojnourd" target="_blank" rel="noopener">مشاهده کانال بله</a></p>
+
+<label for="apiUrl">نشانی سرویس ارسال</label>
+<input id="apiUrl" type="url" value="https://maadiran-publisher-api.nextmindone.workers.dev" autocomplete="url">
+<small>اگر نشانی Worker پس از استقرار متفاوت بود، آدرس نهایی را اینجا جایگزین کنید.</small>
+
+<label for="adminPassword">رمز مدیریت</label>
+<input id="adminPassword" type="password" placeholder="رمز مدیریت را وارد کنید" autocomplete="current-password">
 
 <label for="message">متن پیام</label>
 <br><br>
-<textarea id="message" maxlength="4000" placeholder="متن تبلیغاتی یا معرفی محصول را بنویسید..."></textarea>
+<textarea id="message" maxlength="4096" placeholder="متن تبلیغاتی یا معرفی محصول را بنویسید..."></textarea>
 
+<button id="sendButton" onclick="sendMessage()">ارسال مستقیم به کانال</button>
 <button onclick="copyMessage()">کپی متن پیام</button>
-<button onclick="window.open('https://ble.ir/maadiranbojnourd','_blank')">ورود به کانال بله</button>
-
-<div id="status"></div>
+<button onclick="window.open('https://ble.ir/maadiranbojnourd','_blank','noopener')">ورود به کانال بله</button>
+<div id="status" role="status" aria-live="polite"></div>
 </main>
 <script>
+const statusBox = document.getElementById('status');
+
+async function sendMessage(){
+  const apiUrl = document.getElementById('apiUrl').value.trim().replace(/\/+$/,'');
+  const password = document.getElementById('adminPassword').value;
+  const text = document.getElementById('message').value.trim();
+  const button = document.getElementById('sendButton');
+
+  if(!apiUrl || !/^https:\/\//i.test(apiUrl)){
+    statusBox.textContent='نشانی معتبر سرویس ارسال را وارد کنید.'; return;
+  }
+  if(!password){statusBox.textContent='ابتدا رمز مدیریت را وارد کنید.';return;}
+  if(!text){statusBox.textContent='ابتدا متن پیام را وارد کنید.';return;}
+  if(text.length > 4096){statusBox.textContent='متن پیام نباید بیشتر از ۴۰۹۶ نویسه باشد.';return;}
+
+  button.disabled = true;
+  statusBox.textContent='در حال ارسال و انتظار برای پاسخ بله...';
+  try{
+    const response = await fetch(apiUrl + '/api/send', {
+      method:'POST',
+      headers:{'Content-Type':'application/json','Authorization':'Bearer '+password},
+      body:JSON.stringify({text})
+    });
+    const result = await response.json().catch(()=>({ok:false}));
+    if(response.ok && result.ok){
+      statusBox.textContent='✅ ' + (result.message || 'پیام با موفقیت ارسال شد.');
+      document.getElementById('message').value='';
+    }else if(response.status === 401){
+      statusBox.textContent='❌ رمز مدیریت صحیح نیست.';
+    }else if(response.status === 503){
+      statusBox.textContent='❌ سرویس هنوز کامل پیکربندی نشده است.';
+    }else{
+      statusBox.textContent='❌ ارسال انجام نشد. کد خطا: ' + (result.error || response.status);
+    }
+  }catch(error){
+    statusBox.textContent='❌ ارتباط با سرویس برقرار نشد. پس از استقرار Worker، نشانی سرویس را بررسی کنید.';
+  }finally{
+    button.disabled = false;
+  }
+}
+
 function copyMessage(){
  const text=document.getElementById('message').value.trim();
- const status=document.getElementById('status');
- if(!text){status.textContent='ابتدا متن پیام را وارد کنید.';return;}
+ if(!text){statusBox.textContent='ابتدا متن پیام را وارد کنید.';return;}
  if(navigator.clipboard && window.isSecureContext){
   navigator.clipboard.writeText(text).then(()=>{
-   status.textContent='متن کپی شد؛ آماده انتشار در کانال است.';
+   statusBox.textContent='متن کپی شد؛ آماده انتشار است.';
   }).catch(()=>fallbackCopy(text));
  }else fallbackCopy(text);
 }
@@ -50,7 +100,7 @@ function fallbackCopy(text){
  area.select();
  const ok=document.execCommand('copy');
  area.remove();
- document.getElementById('status').textContent=ok?'متن کپی شد.':'کپی خودکار ممکن نشد؛ متن را دستی کپی کنید.';
+ statusBox.textContent=ok?'متن کپی شد.':'کپی خودکار ممکن نشد؛ متن را دستی کپی کنید.';
 }
 </script>
 </body>
