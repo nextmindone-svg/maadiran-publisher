@@ -114,3 +114,24 @@ https://github.com/nextmindone-svg/maadiran-publisher/settings/secrets/actions
 
 ---
 این سند وضعیت پروژه را تا زمان ثبت‌شدن این commit منعکس می‌کند. هر مرحله بعدی باید پس از اجرا و مشاهده نتیجه واقعی به بخش «کارهای انجام‌شده» اضافه شود.
+
+
+## ۸) به‌روزرسانی اجرایی — ۱۴۰۵/۱۰/۰۸
+
+در ادامه کار، فایل‌های زیر مستقیماً در مخزن ایجاد شدند:
+- `worker/index.js`: Cloudflare Worker برای مسیرهای سلامت و ارسال پیام به API بله؛ دارای بررسی Origin، رمز مدیریت، اعتبارسنجی متن و عدم افشای جزئیات محرمانه API.
+- `wrangler.toml`: تنظیمات Worker با نام `maadiran-publisher-api`، Origin مجاز پنل و شناسه کانال.
+- `.github/workflows/deploy-worker.yml`: گردش‌کار دستی GitHub Actions برای استقرار Worker و ثبت دو secret ربات و رمز مدیریت در Worker.
+- `index.html`: پنل با حفظ ساختار و ظاهر قبلی ارتقا یافت؛ ورودی نشانی API، ورودی رمز مدیریت، دکمه ارسال مستقیم و نمایش نتیجه به آن اضافه شد. رمز مدیریت در مرورگر ذخیره نمی‌شود.
+
+وضعیت این مرحله:
+- ثبت فایل‌های backend، پیکربندی و workflow در GitHub موفق شد.
+- پنل به‌روزرسانی شد.
+- Workflow عمداً فقط با `workflow_dispatch` اجرا می‌شود تا قبل از ورود Secrets ضروری، deploy ناموفق یا ناخواسته اجرا نشود.
+- **Worker هنوز deploy نشده و ارسال واقعی به بله هنوز آزمایش نشده است.**
+- مقدار پیش‌فرض URL پنل `https://maadiran-publisher-api.nextmindone.workers.dev` است و باید بعد از استقرار با URL واقعی خروجی Cloudflare تطبیق داده شود.
+- برای ادامه، چهار GitHub Actions Secret باید ثبت شوند: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `BALE_BOT_TOKEN`, `ADMIN_PASSWORD`.
+- لینک ثبت Secrets: https://github.com/nextmindone-svg/maadiran-publisher/settings/secrets/actions
+- پس از ثبت Secrets، workflow از این صفحه به‌صورت دستی اجرا می‌شود: https://github.com/nextmindone-svg/maadiran-publisher/actions/workflows/deploy-worker.yml
+
+نکته: مقدار توکن و رمز را در گفت‌وگو ارسال نکنید؛ فقط در GitHub Secrets وارد کنید.
