@@ -1,0 +1,8 @@
+name = "maadiran-publisher-api"
+main = "worker/index.js"
+compatibility_date = "2026-12-29"
+workers_dev = true
+
+[vars]
+ALLOWED_ORIGIN = "https://nextmindone-svg.github.io"
+CHANNEL_ID = "@maadiranbojnourd"
