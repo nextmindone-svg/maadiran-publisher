@@ -41,7 +41,7 @@ async function bale(env, method, payload) {
 const CHAT = env => env.CHANNEL_ID || "@maadiranbojnourd";
 const QUEUE_PREFIX = "job:"; // durable scheduled publishing queue
 const allowedManagementMethods = new Set([
-  "getChat", "getChatAdministrators", "getChatMemberCount", "getChatMember",
+  "getChat", "getChatAdministrators", "getChatMembersCount", "getChatMember",
   "createChatInviteLink", "exportChatInviteLink", "revokeChatInviteLink",
   "pinChatMessage", "unpinChatMessage", "unpinAllChatMessages",
   "deleteMessage", "editMessageText", "setChatTitle", "setChatDescription",
@@ -155,7 +155,7 @@ export default {
         const method = typeof body?.method === "string" ? body.method : "";
         if (!allowedManagementMethods.has(method)) return json({ ok: false, error: "management_method_not_allowed" }, 400, cors);
         const params = body?.params && typeof body.params === "object" ? { ...body.params } : {};
-        if (method !== "getChat" && method !== "getChatAdministrators" && method !== "getChatMemberCount" && !("chat_id" in params)) params.chat_id = CHAT(env);
+        if (method !== "getChat" && method !== "getChatAdministrators" && method !== "getChatMembersCount" && !("chat_id" in params)) params.chat_id = CHAT(env);
         if (!("chat_id" in params)) params.chat_id = CHAT(env);
         const result = await bale(env, method, params);
         return json({ ok: true, result }, 200, cors);
