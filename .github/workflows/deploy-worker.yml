@@ -6,7 +6,7 @@ on:
     branches:
       - main
   schedule:
-    - cron: "17 * * * *"
+    - cron: "*/5 * * * *"
 
 concurrency:
   group: maadiran-worker-deploy
@@ -28,7 +28,7 @@ jobs:
         run: |
           set -euo pipefail
           HEALTH="$(curl -fsS --max-time 15 https://maadiran-publisher-api.nextmindone.workers.dev/health || true)"
-          READY="$(printf '%s' "$HEALTH" | jq -r 'if .ok == true and .configured.baleToken == true and .configured.adminPassword == true and .configured.queue == true then "true" else "false" end' 2>/dev/null || echo false)"
+          READY="$(printf '%s' "$HEALTH" | jq -r --arg rev "$GITHUB_SHA" 'if .ok == true and .configured.baleToken == true and .configured.adminPassword == true and .configured.queue == true and .revision == $rev then "true" else "false" end' 2>/dev/null || echo false)"
           if [ "$READY" = "true" ]; then
             echo "needs_deploy=false" >> "$GITHUB_OUTPUT"
             echo "Scheduled publisher already deployed; skipping redeploy."
@@ -83,6 +83,14 @@ jobs:
           fi
           printf '\n[[kv_namespaces]]\nbinding = "QUEUE"\nid = "%s"\n' "$ID" >> wrangler.toml
           echo "KV namespace binding configured."
+
+      - name: Stamp deployment revision
+        if: steps.state.outputs.needs_deploy == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          sed -i '/^DEPLOY_REVISION = /d' wrangler.toml
+          sed -i '/^CHANNEL_ID = /a DEPLOY_REVISION = "'"$GITHUB_SHA"'"' wrangler.toml
 
       - name: Deploy Worker
         if: steps.state.outputs.needs_deploy == 'true'
