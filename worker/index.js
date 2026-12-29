@@ -39,7 +39,7 @@ async function bale(env, method, payload) {
   return result.result;
 }
 const CHAT = env => env.CHANNEL_ID || "@maadiranbojnourd";
-const QUEUE_PREFIX = "job:";
+const QUEUE_PREFIX = "job:"; // durable scheduled publishing queue
 const allowedManagementMethods = new Set([
   "getChat", "getChatAdministrators", "getChatMemberCount", "getChatMember",
   "createChatInviteLink", "exportChatInviteLink", "revokeChatInviteLink",
