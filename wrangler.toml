@@ -6,3 +6,6 @@ workers_dev = true
 [vars]
 ALLOWED_ORIGIN = "https://nextmindone-svg.github.io"
 CHANNEL_ID = "@maadiranbojnourd"
+
+[triggers]
+crons = ["* * * * *"]
