@@ -83,6 +83,7 @@ export default {
       return json({
         ok: true, service: "maadiran-publisher-api",
         configured: { baleToken: Boolean(env.BALE_BOT_TOKEN), adminPassword: Boolean(env.ADMIN_PASSWORD), queue: Boolean(env.QUEUE) },
+        revision: env.DEPLOY_REVISION || null,
         automation: "minute-cron"
       }, 200, cors);
     }
