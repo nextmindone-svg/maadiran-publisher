@@ -1,0 +1,53 @@
+name: Bale read-only channel verification
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/bale-readonly-check.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-channel:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify Bale bot can read channel and administrators
+        env:
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+          WORKER_URL: https://maadiran-publisher-api.nextmindone.workers.dev
+        run: |
+          set -euo pipefail
+          if [ -z "$ADMIN_PASSWORD" ]; then
+            echo "::error::ADMIN_PASSWORD secret is missing"
+            exit 1
+          fi
+
+          call_api() {
+            local method="$1"
+            local output="$2"
+            local status
+            status="$(curl -sS --max-time 25 -o "$output" -w '%{http_code}' \
+              -X POST "$WORKER_URL/api/manage" \
+              -H "Authorization: Bearer $ADMIN_PASSWORD" \
+              -H "Content-Type: application/json" \
+              --data "{\"method\":\"$method\",\"params\":{}}")"
+            if [ "$status" != "200" ] || ! jq -e '.ok == true' "$output" >/dev/null; then
+              echo "::error::Bale read-only check failed for $method (HTTP $status)"
+              jq -c '{ok,error}' "$output" || true
+              exit 1
+            fi
+          }
+
+          call_api getChat /tmp/chat.json
+          call_api getChatMembersCount /tmp/count.json
+          call_api getChatAdministrators /tmp/admins.json
+
+          jq -n \
+            --arg title "$(jq -r '.result.title // .result.username // "channel reachable"' /tmp/chat.json)" \
+            --argjson member_count "$(jq -r '.result // 0' /tmp/count.json)" \
+            --argjson admin_count "$(jq -r '.result | length' /tmp/admins.json)" \
+            --argjson bot_is_admin "$(jq -r '[.result[] | select(.user.is_bot == true and .status == "administrator")] | length > 0' /tmp/admins.json)" \
+            '{ok:true,channel:$title,member_count:$member_count,admin_count:$admin_count,bot_is_admin:$bot_is_admin}'
