@@ -5,6 +5,8 @@ on:
   push:
     branches:
       - main
+  schedule:
+    - cron: "17 * * * *"
 
 concurrency:
   group: maadiran-worker-deploy
@@ -20,7 +22,23 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Check whether automation is already deployed
+        id: state
+        shell: bash
+        run: |
+          set -euo pipefail
+          HEALTH="$(curl -fsS --max-time 15 https://maadiran-publisher-api.nextmindone.workers.dev/health || true)"
+          READY="$(printf '%s' "$HEALTH" | jq -r '.configured.queue // false')"
+          if [ "$READY" = "true" ]; then
+            echo "needs_deploy=false" >> "$GITHUB_OUTPUT"
+            echo "Scheduled publisher already deployed; skipping redeploy."
+          else
+            echo "needs_deploy=true" >> "$GITHUB_OUTPUT"
+            echo "Queue binding is not deployed; continuing deployment."
+          fi
+
       - name: Validate required secrets
+        if: steps.state.outputs.needs_deploy == 'true'
         shell: bash
         env:
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -37,9 +55,11 @@ jobs:
           done
 
       - name: Install Wrangler
+        if: steps.state.outputs.needs_deploy == 'true'
         run: npm install --global wrangler@4
 
       - name: Ensure queue KV namespace and configure binding
+        if: steps.state.outputs.needs_deploy == 'true'
         shell: bash
         env:
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -65,6 +85,7 @@ jobs:
           echo "KV namespace binding configured."
 
       - name: Deploy Worker
+        if: steps.state.outputs.needs_deploy == 'true'
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -72,6 +93,7 @@ jobs:
           command: deploy
 
       - name: Set private Worker secrets
+        if: steps.state.outputs.needs_deploy == 'true'
         shell: bash
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
