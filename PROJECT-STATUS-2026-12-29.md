@@ -107,3 +107,18 @@ https://github.com/nextmindone-svg/maadiran-publisher/actions/runs/52415565435
 - افزودن مستقیم و انبوه افراد بدون رضایت/تعامل آن‌ها در Bot API تضمین‌شده نیست؛ ابزار دعوت لینک ایجاد می‌کند و اعضا خودشان به کانال می‌پیوندند.
 
 پنل اتوماسیون: https://nextmindone-svg.github.io/maadiran-publisher/automation.html
+
+## گزارش شفاف استقرار اتوماسیون — ۱۴۰۵/۱۰/۰۸
+
+- کد صف زمان‌بندی، Cron، پنل اتوماسیون و ابزارهای مدیریت در مخزن ثبت شده‌اند.
+- Commitهای اصلی:
+  - Worker اتوماسیون: `70f4976846bd56206ffd6e166c941842891bac0a` (بعداً نام متد شمارش اعضا نیز اصلاح شد)
+  - Workflow و provisioning اولیه: `a6b30327fe4a644ea407a3f94aee6c58029665be`
+  - Cron در Wrangler: `40f09ea3ac4c45ecbec8311f22b136666a78b843`
+  - پنل اتوماسیون: `f17f23cc1d6f02272f3ae06da02904f8048a24c6`
+- اجرای قدیمی شماره ۱۰ با commit اولیه Worker موفق شد، اما قبل از افزودن KV binding و Cron بوده؛ بنابراین آن اجرا، استقرار نسخه کامل زمان‌بندی محسوب نمی‌شود.
+- سه اجرای بعدی به‌دلیل استفاده از گزینه پشتیبانی‌نشده `wrangler kv namespace list --json` در مرحله provisioning شکست خوردند و Worker جدید deploy نشد.
+- workflow اصلاح شد تا namespace را از Cloudflare REST API پیدا/ایجاد کند، deployها را serialize کند و در صورت نبودن binding، هر ساعت وضعیت استقرار را بررسی و تلاش مجدد کند.
+- این مسیر به مجوز `Workers KV Storage: Edit` در Cloudflare API Token نیاز دارد. وجود چهار Secret قبلی در GitHub تأیید شده، اما مجوز KV هنوز از نتیجه یک اجرای موفق قابل اثبات نیست.
+- به همین دلیل، تا زمان اجرای workflow اصلاح‌شده و مشاهده `configured.queue=true` در `/health`، زمان‌بندی خودکار را «مستقر و فعال» تلقی نمی‌کنیم.
+- پنل جدید در مسیر `automation.html` ثبت شده است. انتشار GitHub Pages این فایل نیز باید با بازشدن واقعی URL تأیید شود.
