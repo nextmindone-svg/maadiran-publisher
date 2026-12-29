@@ -173,8 +173,21 @@ export default {
     const now = Date.now();
     for (const key of page.keys) {
       const job = await env.QUEUE.get(key.name, "json");
-      if (!job || job.status !== "queued" || Date.parse(job.scheduledAt) > now) continue;
+      if (!job) continue;
+      // Recover jobs left in processing by an interrupted invocation.
+      if (job.status === "processing") {
+        const processingAt = Date.parse(job.processingAt || "");
+        if (!Number.isFinite(processingAt) || now - processingAt > 5 * 60 * 1000) {
+          job.status = "queued";
+          delete job.processingAt;
+          await env.QUEUE.put(key.name, JSON.stringify(job));
+        } else {
+          continue;
+        }
+      }
+      if (job.status !== "queued" || Date.parse(job.scheduledAt) > now) continue;
       job.status = "processing";
+      job.processingAt = new Date().toISOString();
       await env.QUEUE.put(key.name, JSON.stringify(job));
       try {
         const sent = await sendQueued(env, job);
