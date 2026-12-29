@@ -50,3 +50,5 @@ jobs:
           set -euo pipefail
           printf '%s' "$BALE_BOT_TOKEN" | npx --yes wrangler@4 secret put BALE_BOT_TOKEN --config wrangler.toml
           printf '%s' "$ADMIN_PASSWORD" | npx --yes wrangler@4 secret put ADMIN_PASSWORD --config wrangler.toml
+
+# Re-run deployment after repository secrets were confirmed by the owner.
