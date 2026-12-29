@@ -1,0 +1,40 @@
+name: Verify next Maadiran campaign delivery
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/verify-next-ad.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-delivery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Verify the already queued campaign without sending another post
+        shell: bash
+        env:
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+          WORKER_URL: https://maadiran-publisher-api.nextmindone.workers.dev
+          JOB_ID: 31009c37-17ac-48ef-b92a-fd06caddac59
+        run: |
+          set -euo pipefail
+          SEEN=0
+          for attempt in $(seq 1 36); do
+            LIST="$(curl -fsS --max-time 30 "$WORKER_URL/api/queue/list" -H "Authorization: Bearer $ADMIN_PASSWORD")"
+            echo "$LIST" | jq -e '.ok == true and (.jobs | type == "array")' >/dev/null
+            if echo "$LIST" | jq -e --arg id "$JOB_ID" 'any(.jobs[]; .id == $id)' >/dev/null; then
+              SEEN=1
+              echo "CAMPAIGN_PRESENT_IN_QUEUE"
+            elif [ "$SEEN" -eq 1 ]; then
+              echo "CAMPAIGN_REMOVED_FROM_QUEUE_AFTER_DELIVERY"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::Could not verify completed delivery; queued campaign state was not confirmed."
+          exit 1
