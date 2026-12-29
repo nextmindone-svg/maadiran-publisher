@@ -14,8 +14,18 @@
 <label>متن آگهی / کپشن</label><textarea id="msg" maxlength="4096" placeholder="متن تبلیغاتی محصول را وارد کنید..."></textarea>
 <button onclick="addJob()">ثبت زمان‌بندی خودکار</button><button class="secondary" onclick="loadJobs()">به‌روزرسانی صف انتشار</button>
 <h2>صف انتشار</h2><div id="jobs">برای مشاهده صف، رمز مدیریت را وارد و به‌روزرسانی را بزنید.</div>
+<h2>ساخت خودکار متن آگهی</h2>
+<label>نام محصول</label><input id="pname" placeholder="مثلاً یخچال فریزر هیمالیا">
+<label>برند / مدل</label><input id="pmodel" placeholder="مدل دقیق محصول">
+<div class="row"><div><label>قیمت نقدی (اختیاری)</label><input id="pprice" placeholder="در صورت تمایل"></div><div><label>شرایط اقساط (اختیاری)</label><input id="pinstall" placeholder="برای اطلاع تماس بگیرید"></div></div>
+<label>ویژگی‌ها و توضیحات</label><textarea id="pdetails" style="min-height:90px" placeholder="مشخصات واقعی و مزیت‌های محصول..."></textarea>
+<button class="secondary" onclick="buildAd()">تولید متن تبلیغاتی</button>
 <h2>مدیریت کانال</h2>
 <div class="row"><button class="secondary" onclick="manage('getChat')">اطلاعات کانال</button><button class="secondary" onclick="manage('getChatMemberCount')">تعداد اعضا</button><button class="secondary" onclick="manage('getChatAdministrators')">فهرست مدیران</button><button class="secondary" onclick="invite()">ساخت لینک دعوت</button></div>
+<label>شناسه عددی کاربر</label><input id="userId" inputmode="numeric" placeholder="User ID">
+<div class="row"><button class="secondary" onclick="memberAction('getChatMember')">بررسی وضعیت عضو</button><button class="danger" onclick="memberAction('banChatMember')">مسدودسازی عضو</button><button class="secondary" onclick="memberAction('unbanChatMember')">رفع مسدودی عضو</button></div>
+<h2>مدیریت پیام‌های کانال</h2><label>شناسه پیام</label><input id="messageId" inputmode="numeric" placeholder="Message ID">
+<div class="row"><button class="secondary" onclick="messageAction('pinChatMessage')">سنجاق پیام</button><button class="danger" onclick="messageAction('deleteMessage')">حذف پیام</button></div>
 <div id="status" role="status" aria-live="polite"></div>
 <p><small>انتشار زمان‌بندی‌شده با Cron هر دقیقه بررسی می‌شود. عکس زمان‌بندی‌شده باید از یک لینک HTTPS عمومی و قابل دسترس برای سرور بله استفاده کند.</small></p>
 <p><a href="./index.html" style="color:#65baff">بازگشت به پنل انتشار فوری</a> · <a href="https://ble.ir/maadiranbojnourd" style="color:#65baff">کانال بله</a></p>
@@ -31,6 +41,19 @@ async function call(path,body,method='POST'){
  if(!r.ok||!data.ok)throw new Error(data.error||'request_failed_'+r.status);
  return data;
 }
+function buildAd(){
+ const name=$('pname').value.trim(),model=$('pmodel').value.trim(),price=$('pprice').value.trim(),install=$('pinstall').value.trim(),details=$('pdetails').value.trim();
+ if(!name){$('status').textContent='نام محصول را وارد کنید.';return}
+ const lines=['✨ معرفی محصول در مادیران بجنورد','','🛍️ '+name];
+ if(model)lines.push('🏷️ برند / مدل: '+model);
+ if(price)lines.push('💰 قیمت: '+price);
+ if(install)lines.push('💳 شرایط اقساط: '+install);
+ if(details)lines.push('','📌 مشخصات محصول:',details);
+ lines.push('','📍 بجنورد، نبش چهارراه باسکول، ساختمان پاستور','☎️ ۰۵۸-۹۱۰۱۱۰۷۷','📱 ۰۹۹۳۴۸۵۱۹۶۸','','🔔 کانال مادیران بجنورد: https://ble.ir/maadiranbojnourd');
+ $('msg').value=lines.join('\n');$('status').textContent='متن آگهی ساخته شد؛ زمان انتشار را انتخاب کنید.';
+}
+async function memberAction(method){const id=$('userId').value.trim();if(!id){$('status').textContent='شناسه عددی کاربر را وارد کنید.';return}try{const d=await call('/api/manage',{method,params:{user_id:Number(id)}});$('status').textContent=JSON.stringify(d.result,null,2)}catch(e){$('status').textContent='خطا: '+e.message}}
+async function messageAction(method){const id=$('messageId').value.trim();if(!id){$('status').textContent='شناسه پیام را وارد کنید.';return}try{const d=await call('/api/manage',{method,params:{message_id:Number(id)}});$('status').textContent=JSON.stringify(d.result,null,2)}catch(e){$('status').textContent='خطا: '+e.message}}
 async function addJob(){
  try{
   const when=new Date($('when').value);
