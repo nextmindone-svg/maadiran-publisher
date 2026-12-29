@@ -28,7 +28,7 @@ jobs:
         run: |
           set -euo pipefail
           HEALTH="$(curl -fsS --max-time 15 https://maadiran-publisher-api.nextmindone.workers.dev/health || true)"
-          READY="$(printf '%s' "$HEALTH" | jq -r '.configured.queue // false' 2>/dev/null || echo false)"
+          READY="$(printf '%s' "$HEALTH" | jq -r 'if .ok == true and .configured.baleToken == true and .configured.adminPassword == true and .configured.queue == true then "true" else "false" end' 2>/dev/null || echo false)"
           if [ "$READY" = "true" ]; then
             echo "needs_deploy=false" >> "$GITHUB_OUTPUT"
             echo "Scheduled publisher already deployed; skipping redeploy."
