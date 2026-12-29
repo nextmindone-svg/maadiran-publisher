@@ -52,9 +52,13 @@ small{color:#9eafc8;line-height:2;display:block}
 <label for="adminPassword">رمز مدیریت</label>
 <input id="adminPassword" type="password" placeholder="رمز مدیریت را وارد کنید" autocomplete="current-password">
 
+<label for="productPhoto">تصویر محصول (اختیاری)</label>
+<input id="productPhoto" type="file" accept="image/jpeg,image/png,image/webp">
+<small class="note">فرمت‌های مجاز: JPG، PNG و WebP؛ حداکثر حجم ۱۰ مگابایت.</small>
+<img id="photoPreview" alt="پیش‌نمایش تصویر محصول" hidden style="display:none;max-width:100%;max-height:280px;object-fit:contain;border-radius:12px;margin-top:10px">
 <label for="message">متن نهایی پیام (قابل ویرایش)</label>
 <textarea id="message" maxlength="4096" placeholder="متن آگهی را بسازید یا پیام دلخواهتان را اینجا بنویسید..."></textarea>
-<small class="note">حداکثر ۴۰۹۶ نویسه. متن قبل از ارسال قابل ویرایش است.</small>
+<small class="note">بدون عکس: پیام متنی تا ۴۰۹۶ نویسه. همراه عکس: توضیح عکس تا ۱۰۲۴ نویسه.</small>
 
 <button id="sendButton" type="button" onclick="sendMessage()">ارسال مستقیم به کانال</button>
 <button type="button" class="secondary" onclick="copyMessage()">کپی متن پیام</button>
@@ -82,21 +86,43 @@ function buildAd(){
  document.getElementById('message').value=message;
  statusBox.textContent='پیش‌نویس آماده شد. متن را بررسی و در صورت نیاز ویرایش کنید؛ سپس ارسال را بزنید.';
 }
+document.getElementById('productPhoto').addEventListener('change',function(){
+ const file=this.files&&this.files[0];
+ const preview=document.getElementById('photoPreview');
+ if(!file){preview.removeAttribute('src');preview.hidden=true;preview.style.display='none';return;}
+ if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>10*1024*1024){
+  this.value='';preview.removeAttribute('src');preview.hidden=true;preview.style.display='none';
+  statusBox.textContent='فقط تصویر JPG، PNG یا WebP تا حجم ۱۰ مگابایت مجاز است.';return;
+ }
+ preview.src=URL.createObjectURL(file);preview.hidden=false;preview.style.display='block';
+});
 async function sendMessage(){
  const apiUrl=document.getElementById('apiUrl').value.trim().replace(/\/+$/,'');
  const password=document.getElementById('adminPassword').value;
  const text=document.getElementById('message').value.trim();
+ const photoInput=document.getElementById('productPhoto');
+ const photo=photoInput.files&&photoInput.files[0];
  const button=document.getElementById('sendButton');
  if(!apiUrl||!/^https:\/\//i.test(apiUrl)){statusBox.textContent='نشانی معتبر سرویس ارسال را وارد کنید.';return;}
  if(!password){statusBox.textContent='ابتدا رمز مدیریت را وارد کنید.';return;}
- if(!text){statusBox.textContent='ابتدا متن پیام را وارد کنید.';return;}
- if(text.length>4096){statusBox.textContent='متن پیام نباید بیشتر از ۴۰۹۶ نویسه باشد.';return;}
- button.disabled=true;statusBox.textContent='در حال ارسال و انتظار برای پاسخ بله...';
+ if(!text&&!photo){statusBox.textContent='متن پیام یا تصویر محصول را وارد کنید.';return;}
+ if(photo&&text.length>1024){statusBox.textContent='توضیح همراه عکس نباید بیشتر از ۱۰۲۴ نویسه باشد.';return;}
+ if(!photo&&text.length>4096){statusBox.textContent='متن پیام نباید بیشتر از ۴۰۹۶ نویسه باشد.';return;}
+ button.disabled=true;statusBox.textContent=photo?'در حال ارسال تصویر و توضیحات به کانال...':'در حال ارسال پیام به کانال...';
  try{
-  const response=await fetch(apiUrl+'/api/send',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+password},body:JSON.stringify({text})});
+  let response;
+  if(photo){
+   const form=new FormData();form.append('photo',photo);form.append('caption',text);
+   response=await fetch(apiUrl+'/api/send-photo',{method:'POST',headers:{'Authorization':'Bearer '+password},body:form});
+  }else{
+   response=await fetch(apiUrl+'/api/send',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+password},body:JSON.stringify({text})});
+  }
   const result=await response.json().catch(()=>({ok:false}));
-  if(response.ok&&result.ok){statusBox.textContent='✅ '+(result.message||'پیام با موفقیت ارسال شد.');document.getElementById('message').value='';}
-  else if(response.status===401)statusBox.textContent='❌ رمز مدیریت صحیح نیست.';
+  if(response.ok&&result.ok){
+   statusBox.textContent='✅ '+(result.message||'با موفقیت به کانال ارسال شد.');
+   document.getElementById('message').value='';
+   if(photo){photoInput.value='';const preview=document.getElementById('photoPreview');preview.removeAttribute('src');preview.hidden=true;preview.style.display='none';}
+  }else if(response.status===401)statusBox.textContent='❌ رمز مدیریت صحیح نیست.';
   else if(response.status===503)statusBox.textContent='❌ سرویس هنوز کامل پیکربندی نشده است.';
   else statusBox.textContent='❌ ارسال انجام نشد. کد خطا: '+(result.error||response.status);
  }catch(error){statusBox.textContent='❌ ارتباط با سرویس برقرار نشد. اتصال اینترنت و نشانی سرویس را بررسی کنید.';}
