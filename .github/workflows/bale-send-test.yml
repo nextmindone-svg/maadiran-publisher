@@ -1,0 +1,61 @@
+name: Bale independent sendMessage and sendPhoto test
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/bale-send-test.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  send-test-and-cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send a test text, send a test photo, then remove both
+        env:
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+          WORKER_URL: https://maadiran-publisher-api.nextmindone.workers.dev
+          PHOTO_URL: https://commons.wikimedia.org/wiki/Special:Redirect/file/Juliesfridge.jpg
+        run: |
+          set -euo pipefail
+          test -n "$ADMIN_PASSWORD"
+
+          text_response="$(curl -sS --fail-with-body --max-time 30 \
+            -X POST "$WORKER_URL/api/send" \
+            -H "Authorization: Bearer $ADMIN_PASSWORD" \
+            -H "Content-Type: application/json" \
+            --data '{"text":"🧪 تست مستقل ارسال پیام مادیران بجنورد — این پیام صرفاً برای بررسی فنی ربات است."}')"
+          echo "$text_response" | jq -e '.ok == true and (.message_id | numbers)' >/dev/null
+          text_id="$(echo "$text_response" | jq -r '.message_id')"
+          echo "TEXT_SEND_OK message_id=$text_id"
+
+          curl -sS -L --fail --max-time 45 "$PHOTO_URL" -o /tmp/bale-test-photo.jpg
+          file --mime-type /tmp/bale-test-photo.jpg | grep -q 'image/jpeg'
+
+          photo_response="$(curl -sS --fail-with-body --max-time 45 \
+            -X POST "$WORKER_URL/api/send-photo" \
+            -H "Authorization: Bearer $ADMIN_PASSWORD" \
+            -F "photo=@/tmp/bale-test-photo.jpg;type=image/jpeg" \
+            -F "caption=🧪 تست مستقل ارسال تصویر مادیران بجنورد — صرفاً بررسی فنی ربات.")"
+          echo "$photo_response" | jq -e '.ok == true and (.message_id | numbers)' >/dev/null
+          photo_id="$(echo "$photo_response" | jq -r '.message_id')"
+          echo "PHOTO_SEND_OK message_id=$photo_id"
+
+          delete_message() {
+            local id="$1"
+            curl -sS --fail-with-body --max-time 30 \
+              -X POST "$WORKER_URL/api/manage" \
+              -H "Authorization: Bearer $ADMIN_PASSWORD" \
+              -H "Content-Type: application/json" \
+              --data "{\"method\":\"deleteMessage\",\"params\":{\"message_id\":$id}}" \
+              | jq -e '.ok == true' >/dev/null
+          }
+
+          delete_message "$text_id"
+          echo "TEXT_TEST_CLEANED_UP"
+          delete_message "$photo_id"
+          echo "PHOTO_TEST_CLEANED_UP"
+          echo "RESULT: sendMessage and sendPhoto both succeeded; both temporary test posts were deleted."
