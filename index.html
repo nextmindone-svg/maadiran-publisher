@@ -3,21 +3,28 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b1220">
 <title>پنل مدیریت مادیران بجنورد</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#0b1220;color:#fff;font-family:Tahoma,Arial;padding:20px}
-main{max-width:600px;margin:35px auto;background:#172238;padding:24px;border-radius:20px}
-h1{color:#56b5ff;font-size:23px}
+body{margin:0;background:#0b1220;color:#fff;font-family:Tahoma,Arial;padding:16px}
+main{max-width:680px;margin:20px auto;background:#172238;padding:22px;border-radius:20px;border:1px solid #293b57}
+h1{color:#56b5ff;font-size:23px;margin:0 0 8px}
+h2{font-size:17px;color:#8dccff;margin:24px 0 12px}
 p{color:#bdc9dc;line-height:2}
-textarea,input{width:100%;background:#0b1425;color:white;border:1px solid #40516d;border-radius:12px;padding:14px;font:inherit}
-textarea{height:190px}
-input{margin:8px 0 14px}
-button{width:100%;padding:15px;margin-top:14px;border:0;border-radius:10px;background:#1686df;color:white;font-size:16px;cursor:pointer}
+label{display:block;color:#dce8f8;margin:12px 0 6px;font-size:14px}
+textarea,input{width:100%;background:#0b1425;color:white;border:1px solid #40516d;border-radius:12px;padding:13px;font:inherit;min-width:0}
+input{margin:0 0 5px}
+textarea{height:210px;line-height:1.9;resize:vertical}
+button{width:100%;padding:14px;margin-top:12px;border:0;border-radius:10px;background:#1686df;color:white;font-size:15px;font-family:inherit;cursor:pointer}
+button.secondary{background:#30445f}
 button:disabled{opacity:.55;cursor:wait}
 a{color:#65baff}
-#status{margin-top:15px;line-height:2;white-space:pre-wrap}
 small{color:#9eafc8;line-height:2;display:block}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+#status{margin-top:15px;line-height:2;white-space:pre-wrap;color:#d9e8fb}
+.note{font-size:12px;color:#9eafc8}
+@media(max-width:520px){body{padding:9px}main{margin:8px auto;padding:16px}.grid{grid-template-columns:1fr}h1{font-size:21px}}
 </style>
 </head>
 <body>
@@ -26,81 +33,85 @@ small{color:#9eafc8;line-height:2;display:block}
 <p>پنل مدیریت و انتشار محتوای کانال رسمی فروشگاه</p>
 <p>کانال: <a href="https://ble.ir/maadiranbojnourd" target="_blank" rel="noopener">مشاهده کانال بله</a></p>
 
+<h2>۱. ساخت آگهی محصول</h2>
+<div class="grid">
+  <div><label for="productName">نام محصول *</label><input id="productName" placeholder="مثلاً تلویزیون ال‌ای‌دی"></div>
+  <div><label for="productPrice">قیمت نقدی</label><input id="productPrice" inputmode="numeric" placeholder="مثلاً ۲۵,۰۰۰,۰۰۰ تومان"></div>
+  <div><label for="installment">شرایط اقساط</label><input id="installment" placeholder="در صورت وجود، شرایط را بنویسید"></div>
+  <div><label for="productModel">مدل / برند</label><input id="productModel" placeholder="نام برند یا مدل"></div>
+</div>
+<label for="productDetails">مشخصات و توضیحات محصول</label>
+<textarea id="productDetails" style="height:105px" placeholder="ویژگی‌ها، ظرفیت، رنگ یا توضیحات مهم محصول..."></textarea>
+<button type="button" class="secondary" onclick="buildAd()">ساخت متن تبلیغاتی</button>
+
+<h2>۲. پیش‌نمایش و ارسال</h2>
 <label for="apiUrl">نشانی سرویس ارسال</label>
 <input id="apiUrl" type="url" value="https://maadiran-publisher-api.nextmindone.workers.dev" autocomplete="url">
-<small>اگر نشانی Worker پس از استقرار متفاوت بود، آدرس نهایی را اینجا جایگزین کنید.</small>
+<small>نشانی Worker مستقرشده. در حالت عادی نیازی به تغییر آن نیست.</small>
 
 <label for="adminPassword">رمز مدیریت</label>
 <input id="adminPassword" type="password" placeholder="رمز مدیریت را وارد کنید" autocomplete="current-password">
 
-<label for="message">متن پیام</label>
-<br><br>
-<textarea id="message" maxlength="4096" placeholder="متن تبلیغاتی یا معرفی محصول را بنویسید..."></textarea>
+<label for="message">متن نهایی پیام (قابل ویرایش)</label>
+<textarea id="message" maxlength="4096" placeholder="متن آگهی را بسازید یا پیام دلخواهتان را اینجا بنویسید..."></textarea>
+<small class="note">حداکثر ۴۰۹۶ نویسه. متن قبل از ارسال قابل ویرایش است.</small>
 
-<button id="sendButton" onclick="sendMessage()">ارسال مستقیم به کانال</button>
-<button onclick="copyMessage()">کپی متن پیام</button>
-<button onclick="window.open('https://ble.ir/maadiranbojnourd','_blank','noopener')">ورود به کانال بله</button>
+<button id="sendButton" type="button" onclick="sendMessage()">ارسال مستقیم به کانال</button>
+<button type="button" class="secondary" onclick="copyMessage()">کپی متن پیام</button>
+<button type="button" class="secondary" onclick="window.open('https://ble.ir/maadiranbojnourd','_blank','noopener')">ورود به کانال بله</button>
 <div id="status" role="status" aria-live="polite"></div>
 </main>
 <script>
-const statusBox = document.getElementById('status');
-
-async function sendMessage(){
-  const apiUrl = document.getElementById('apiUrl').value.trim().replace(/\/+$/,'');
-  const password = document.getElementById('adminPassword').value;
-  const text = document.getElementById('message').value.trim();
-  const button = document.getElementById('sendButton');
-
-  if(!apiUrl || !/^https:\/\//i.test(apiUrl)){
-    statusBox.textContent='نشانی معتبر سرویس ارسال را وارد کنید.'; return;
-  }
-  if(!password){statusBox.textContent='ابتدا رمز مدیریت را وارد کنید.';return;}
-  if(!text){statusBox.textContent='ابتدا متن پیام را وارد کنید.';return;}
-  if(text.length > 4096){statusBox.textContent='متن پیام نباید بیشتر از ۴۰۹۶ نویسه باشد.';return;}
-
-  button.disabled = true;
-  statusBox.textContent='در حال ارسال و انتظار برای پاسخ بله...';
-  try{
-    const response = await fetch(apiUrl + '/api/send', {
-      method:'POST',
-      headers:{'Content-Type':'application/json','Authorization':'Bearer '+password},
-      body:JSON.stringify({text})
-    });
-    const result = await response.json().catch(()=>({ok:false}));
-    if(response.ok && result.ok){
-      statusBox.textContent='✅ ' + (result.message || 'پیام با موفقیت ارسال شد.');
-      document.getElementById('message').value='';
-    }else if(response.status === 401){
-      statusBox.textContent='❌ رمز مدیریت صحیح نیست.';
-    }else if(response.status === 503){
-      statusBox.textContent='❌ سرویس هنوز کامل پیکربندی نشده است.';
-    }else{
-      statusBox.textContent='❌ ارسال انجام نشد. کد خطا: ' + (result.error || response.status);
-    }
-  }catch(error){
-    statusBox.textContent='❌ ارتباط با سرویس برقرار نشد. پس از استقرار Worker، نشانی سرویس را بررسی کنید.';
-  }finally{
-    button.disabled = false;
-  }
+const statusBox=document.getElementById('status');
+const toFa=s=>String(s).replace(/[0-9]/g,d=>'۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
+function buildAd(){
+ const name=document.getElementById('productName').value.trim();
+ const price=document.getElementById('productPrice').value.trim();
+ const installment=document.getElementById('installment').value.trim();
+ const model=document.getElementById('productModel').value.trim();
+ const details=document.getElementById('productDetails').value.trim();
+ if(!name){statusBox.textContent='لطفاً نام محصول را وارد کنید.';return;}
+ const lines=['✨ معرفی محصول در مادیران بجنورد','', '🛍️ '+name];
+ if(model) lines.push('🏷️ برند / مدل: '+model);
+ if(price) lines.push('💰 قیمت نقدی: '+price);
+ if(installment) lines.push('💳 شرایط اقساط: '+installment);
+ if(details) lines.push('', '📌 مشخصات محصول:',details);
+ lines.push('', '📍 آدرس: بجنورد، نبش چهارراه باسکول، ساختمان پاستور','☎️ تماس: ۰۵۸-۹۱۰۱۱۰۷۷','📱 همراه: ۰۹۹۳۴۸۵۱۹۶۸','', '🔔 عضویت در کانال مادیران بجنورد:', 'https://ble.ir/maadiranbojnourd');
+ const message=toFa(lines.join('\n'));
+ if(message.length>4096){statusBox.textContent='متن ساخته‌شده بیش از حد مجاز است؛ توضیحات را کوتاه‌تر کنید.';return;}
+ document.getElementById('message').value=message;
+ statusBox.textContent='پیش‌نویس آماده شد. متن را بررسی و در صورت نیاز ویرایش کنید؛ سپس ارسال را بزنید.';
 }
-
+async function sendMessage(){
+ const apiUrl=document.getElementById('apiUrl').value.trim().replace(/\/+$/,'');
+ const password=document.getElementById('adminPassword').value;
+ const text=document.getElementById('message').value.trim();
+ const button=document.getElementById('sendButton');
+ if(!apiUrl||!/^https:\/\//i.test(apiUrl)){statusBox.textContent='نشانی معتبر سرویس ارسال را وارد کنید.';return;}
+ if(!password){statusBox.textContent='ابتدا رمز مدیریت را وارد کنید.';return;}
+ if(!text){statusBox.textContent='ابتدا متن پیام را وارد کنید.';return;}
+ if(text.length>4096){statusBox.textContent='متن پیام نباید بیشتر از ۴۰۹۶ نویسه باشد.';return;}
+ button.disabled=true;statusBox.textContent='در حال ارسال و انتظار برای پاسخ بله...';
+ try{
+  const response=await fetch(apiUrl+'/api/send',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+password},body:JSON.stringify({text})});
+  const result=await response.json().catch(()=>({ok:false}));
+  if(response.ok&&result.ok){statusBox.textContent='✅ '+(result.message||'پیام با موفقیت ارسال شد.');document.getElementById('message').value='';}
+  else if(response.status===401)statusBox.textContent='❌ رمز مدیریت صحیح نیست.';
+  else if(response.status===503)statusBox.textContent='❌ سرویس هنوز کامل پیکربندی نشده است.';
+  else statusBox.textContent='❌ ارسال انجام نشد. کد خطا: '+(result.error||response.status);
+ }catch(error){statusBox.textContent='❌ ارتباط با سرویس برقرار نشد. اتصال اینترنت و نشانی سرویس را بررسی کنید.';}
+ finally{button.disabled=false;}
+}
 function copyMessage(){
  const text=document.getElementById('message').value.trim();
  if(!text){statusBox.textContent='ابتدا متن پیام را وارد کنید.';return;}
- if(navigator.clipboard && window.isSecureContext){
-  navigator.clipboard.writeText(text).then(()=>{
-   statusBox.textContent='متن کپی شد؛ آماده انتشار است.';
-  }).catch(()=>fallbackCopy(text));
+ if(navigator.clipboard&&window.isSecureContext){
+  navigator.clipboard.writeText(text).then(()=>{statusBox.textContent='متن کپی شد.';}).catch(()=>fallbackCopy(text));
  }else fallbackCopy(text);
 }
 function fallbackCopy(text){
- const area=document.createElement('textarea');
- area.value=text;
- document.body.appendChild(area);
- area.select();
- const ok=document.execCommand('copy');
- area.remove();
- statusBox.textContent=ok?'متن کپی شد.':'کپی خودکار ممکن نشد؛ متن را دستی کپی کنید.';
+ const area=document.createElement('textarea');area.value=text;document.body.appendChild(area);area.select();
+ const ok=document.execCommand('copy');area.remove();statusBox.textContent=ok?'متن کپی شد.':'کپی خودکار ممکن نشد؛ متن را دستی کپی کنید.';
 }
 </script>
 </body>
