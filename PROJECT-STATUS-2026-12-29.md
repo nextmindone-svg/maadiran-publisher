@@ -67,3 +67,26 @@ https://github.com/nextmindone-svg/maadiran-publisher/actions/runs/52415565435
 - قابلیت عکس محصول و زمان‌بندی هنوز اضافه نشده‌اند.
 - بررسی فایل پس از commit تأیید کرده که فرم، سازنده آگهی و تابع ارسال مستقیم در فایل وجود دارند.
 - GitHub Pages build مربوط به این commit در زمان ثبت این یادداشت هنوز در صف اجرا بوده؛ بنابراین انتشار عمومی نسخه تازه پنل هنوز نهایی تأیید نشده است.
+
+
+## قابلیت ارسال تصویر محصول — ۱۴۰۵/۱۰/۰۸
+
+### پیاده‌سازی
+- Worker endpoint جدید: `POST /api/send-photo`
+- احراز هویت با همان `Authorization: Bearer <ADMIN_PASSWORD>`؛ رمز فقط در درخواست به Worker استفاده می‌شود و در پنل ذخیره نمی‌شود.
+- دریافت عکس با `multipart/form-data` و ارسال آن با Bot API بله به متد `sendPhoto`.
+- محدودیت‌های سمت Worker: فقط JPG/PNG/WebP، حداکثر ۱۰ مگابایت، کپشن حداکثر ۱۰۲۴ نویسه.
+- پنل: انتخاب فایل عکس، پیش‌نمایش، اعتبارسنجی اولیه، و ارسال عکس به همراه کپشن. در صورت انتخاب‌نکردن عکس، مسیر قبلی ارسال متن `/api/send` همچنان استفاده می‌شود.
+- منابع فنی بررسی‌شده: مستندات Bot API بله درباره InputFile و multipart/form-data و نمونه رسمی/اکوسیستم Bale برای sendPhoto.
+
+### Commitها و استقرار
+- Worker endpoint: `7e26db9eab4bb5931dc5ebe77cc9846ac9c58b91`
+- پنل ارسال عکس: `ae3ec3c22d46e8ea06de3edf774ae707600877c4`
+- اجرای Worker deployment مربوط به endpoint با موفقیت کامل تمام شد: https://github.com/nextmindone-svg/maadiran-publisher/actions/runs/52418574106
+- اجرای Worker deployment بعدی نیز موفق شد: https://github.com/nextmindone-svg/maadiran-publisher/actions/runs/52418596674
+- GitHub Pages build و deploy نسخه دارای انتخاب عکس با موفقیت کامل تمام شد: https://github.com/nextmindone-svg/maadiran-publisher/actions/runs/52418595131
+
+### وضعیت آزمون
+- بررسی مخزن تأیید کرده route ارسال عکس در Worker و ورودی انتخاب عکس/ارسال از پنل وجود دارند.
+- استقرار هر دو بخش در CI با موفقیت انجام شده است.
+- هنوز یک تست واقعی ارسال عکس به کانال توسط کاربر انجام نشده؛ تا آن زمان قابلیت «پیاده‌سازی و مستقرشده» است، نه «تست عملی نهایی‌شده».
