@@ -1,0 +1,81 @@
+name: Publish first Maadiran product ad automatically
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/publish-first-product.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish-first-ad:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Schedule the approved product ad and verify automatic delivery
+        shell: bash
+        env:
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+          WORKER_URL: https://maadiran-publisher-api.nextmindone.workers.dev
+          PHOTO_URL: https://navakhome.ir/web/image/product.template/1609/image_1920?unique=2aab331
+        run: |
+          set -euo pipefail
+          test -n "$ADMIN_PASSWORD"
+          curl -fsSL --max-time 30 "$PHOTO_URL" -o /tmp/tesla.jpg
+          file --mime-type /tmp/tesla.jpg | grep -Eq 'image/(jpeg|png|webp)'
+          PHOTO_TYPE="$(file --mime-type -b /tmp/tesla.jpg)"
+          echo "Product image verified: $PHOTO_TYPE"
+
+          SCHEDULED_AT="$(date -u -d '+3 minutes' '+%Y-%m-%dT%H:%M:%SZ')"
+          CAPTION="$(cat <<'TEXT'
+          🧊✨ انتخابی شیک و کاربردی برای آشپزخانه شما
+
+          💎 یخچال فریزر چهاردر هیمالیا مدل تسلا
+
+          ⭐ طراحی چهاردر و دستگیره مخفی
+          ⭐ آب‌سردکن و یخ‌ساز
+          ⭐ نمایشگر لمسی
+          ⭐ سیستم بدون برفک
+          ⭐ محفظه نگهداری میوه و سبزیجات با کنترل رطوبت
+
+          💳 برای اطلاع از شرایط اقساط و طرح‌های فعال، با فروشگاه تماس بگیرید.
+
+          📍 فروشگاه مادیران بجنورد
+          نبش چهارراه باسکول، ساختمان پاستور
+
+          ☎️ ۰۵۸-۹۱۰۱۱۰۷۷
+          📱 ۰۹۹۳۴۸۵۱۹۶۸
+
+          📢 کانال بله:
+          https://ble.ir/maadiranbojnourd
+          TEXT
+          )"
+
+          RESPONSE="$(curl -fsS --fail-with-body --max-time 30 \
+            -X POST "$WORKER_URL/api/queue/add" \
+            -H "Authorization: Bearer $ADMIN_PASSWORD" \
+            -H "Content-Type: application/json" \
+            --data "$(jq -n --arg text "$CAPTION" --arg photoUrl "$PHOTO_URL" --arg scheduledAt "$SCHEDULED_AT" '{text:$text,photoUrl:$photoUrl,scheduledAt:$scheduledAt}')")"
+          echo "$RESPONSE" | jq -e '.ok == true and (.job.id | type == "string")' >/dev/null
+          JOB_ID="$(echo "$RESPONSE" | jq -r '.job.id')"
+          echo "FIRST_AD_QUEUED job_id=$JOB_ID scheduled_at=$SCHEDULED_AT"
+
+          LIST="$(curl -fsS --max-time 30 "$WORKER_URL/api/queue/list" -H "Authorization: Bearer $ADMIN_PASSWORD")"
+          echo "$LIST" | jq -e --arg id "$JOB_ID" '.ok == true and any(.jobs[]; .id == $id and .status == "queued")' >/dev/null
+          echo "QUEUE_CONFIRMED"
+
+          for attempt in $(seq 1 36); do
+            sleep 10
+            LIST="$(curl -fsS --max-time 30 "$WORKER_URL/api/queue/list" -H "Authorization: Bearer $ADMIN_PASSWORD")"
+            echo "$LIST" | jq -e '.ok == true' >/dev/null
+            if ! echo "$LIST" | jq -e --arg id "$JOB_ID" 'any(.jobs[]; .id == $id)' >/dev/null; then
+              echo "FIRST_PRODUCT_AD_AUTOMATICALLY_DELIVERED"
+              exit 0
+            fi
+          done
+
+          echo "::error::Scheduled job remained in queue after six minutes; automatic delivery could not be confirmed."
+          exit 1
