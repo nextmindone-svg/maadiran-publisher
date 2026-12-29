@@ -1,0 +1,83 @@
+name: Publish next Maadiran product campaign
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/publish-next-ad.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish-next-ad:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Validate image, queue the campaign, and verify delivery
+        shell: bash
+        env:
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+          WORKER_URL: https://maadiran-publisher-api.nextmindone.workers.dev
+          PHOTO_URL: https://new-ella-demo-07.myshopify.com/cdn/shop/collections/smartphone.png?v=1759992092
+        run: |
+          set -euo pipefail
+          test -n "$ADMIN_PASSWORD"
+          curl -fsSL --max-time 30 "$PHOTO_URL" -o /tmp/mobile.jpg
+          file --mime-type /tmp/mobile.jpg | grep -Eq 'image/(jpeg|png|webp)'
+          PHOTO_TYPE="$(file --mime-type -b /tmp/mobile.jpg)"
+          echo "Campaign image verified: $PHOTO_TYPE"
+
+          SCHEDULED_AT="$(date -u -d '+2 minutes' '+%Y-%m-%dT%H:%M:%SZ')"
+          CAPTION="$(cat <<'TEXT'
+          📱✨ وقتشه انتخاب بعدی‌ات رو هوشمندانه انجام بدی!
+
+          💎 موبایل و کالای دیجیتال در فروشگاه مادیران بجنورد
+
+          برای انتخاب گوشی مناسب، از مدل‌های مختلف و گزینه‌های خرید متناسب با بودجه‌ات باخبر شو.
+
+          🔹 راهنمایی برای انتخاب مدل مناسب
+          🔹 امکان بررسی شرایط خرید نقدی و طرح‌های اقساط فعال
+          🔹 استعلام موجودی و جزئیات هر مدل به‌صورت مستقیم از فروشگاه
+
+          📌 برای اطلاع از مدل‌های موجود و شرایط روز، با ما تماس بگیر یا حضوری سر بزن.
+
+          📍 فروشگاه مادیران بجنورد
+          نبش چهارراه باسکول، ساختمان پاستور
+
+          ☎️ ۰۵۸-۹۱۰۱۱۰۷۷
+          📱 ۰۹۹۳۴۸۵۱۹۶۸
+
+          📢 کانال بله:
+          https://ble.ir/maadiranbojnourd
+
+          #مادیران_بجنورد #موبایل #کالای_دیجیتال #خرید_اقساطی
+          TEXT
+          )"
+
+          RESPONSE="$(curl -fsS --fail-with-body --max-time 30 \
+            -X POST "$WORKER_URL/api/queue/add" \
+            -H "Authorization: Bearer $ADMIN_PASSWORD" \
+            -H "Content-Type: application/json" \
+            --data "$(jq -n --arg text "$CAPTION" --arg photoUrl "$PHOTO_URL" --arg scheduledAt "$SCHEDULED_AT" '{text:$text,photoUrl:$photoUrl,scheduledAt:$scheduledAt}')")"
+          echo "$RESPONSE" | jq -e '.ok == true and (.job.id | type == "string")' >/dev/null
+          JOB_ID="$(echo "$RESPONSE" | jq -r '.job.id')"
+          echo "NEXT_AD_QUEUED job_id=$JOB_ID scheduled_at=$SCHEDULED_AT"
+
+          LIST="$(curl -fsS --max-time 30 "$WORKER_URL/api/queue/list" -H "Authorization: Bearer $ADMIN_PASSWORD")"
+          echo "$LIST" | jq -e --arg id "$JOB_ID" '.ok == true and any(.jobs[]; .id == $id and .status == "queued")' >/dev/null
+          echo "QUEUE_CONFIRMED"
+
+          for attempt in $(seq 1 36); do
+            sleep 10
+            LIST="$(curl -fsS --max-time 30 "$WORKER_URL/api/queue/list" -H "Authorization: Bearer $ADMIN_PASSWORD")"
+            echo "$LIST" | jq -e '.ok == true' >/dev/null
+            if ! echo "$LIST" | jq -e --arg id "$JOB_ID" 'any(.jobs[]; .id == $id)' >/dev/null; then
+              echo "NEXT_PRODUCT_CAMPAIGN_AUTOMATICALLY_DELIVERED"
+              exit 0
+            fi
+          done
+
+          echo "::error::Scheduled campaign remained in queue; automatic delivery could not be confirmed."
+          exit 1
