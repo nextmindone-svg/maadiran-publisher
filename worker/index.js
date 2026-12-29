@@ -46,6 +46,64 @@ export default {
       }, 200, cors);
     }
 
+    if (url.pathname === "/api/send-photo" && request.method === "POST") {
+      if (!env.BALE_BOT_TOKEN || !env.ADMIN_PASSWORD) {
+        return json({ ok: false, error: "service_not_configured" }, 503, cors);
+      }
+
+      const auth = request.headers.get("Authorization") || "";
+      const suppliedPassword = auth.startsWith("Bearer ") ? auth.slice(7) : "";
+      if (!safeEqual(suppliedPassword, env.ADMIN_PASSWORD)) {
+        return json({ ok: false, error: "unauthorized" }, 401, cors);
+      }
+
+      let form;
+      try {
+        form = await request.formData();
+      } catch {
+        return json({ ok: false, error: "invalid_multipart_form" }, 400, cors);
+      }
+
+      const photo = form.get("photo");
+      const caption = typeof form.get("caption") === "string" ? form.get("caption").trim() : "";
+      if (!photo || typeof photo === "string" || typeof photo.arrayBuffer !== "function") {
+        return json({ ok: false, error: "photo_required" }, 400, cors);
+      }
+      if (!photo.type || !["image/jpeg", "image/png", "image/webp"].includes(photo.type)) {
+        return json({ ok: false, error: "unsupported_image_type" }, 415, cors);
+      }
+      if (photo.size > 10 * 1024 * 1024) {
+        return json({ ok: false, error: "photo_too_large_max_10mb" }, 413, cors);
+      }
+      if (caption.length > 1024) {
+        return json({ ok: false, error: "caption_too_long_max_1024" }, 400, cors);
+      }
+
+      try {
+        const baleForm = new FormData();
+        baleForm.append("chat_id", env.CHANNEL_ID || "@maadiranbojnourd");
+        baleForm.append("photo", photo, photo.name || "product-image");
+        if (caption) baleForm.append("caption", caption);
+
+        const baleResponse = await fetch(
+          "https://tapi.bale.ai/bot" + env.BALE_BOT_TOKEN + "/sendPhoto",
+          { method: "POST", body: baleForm }
+        );
+        const result = await baleResponse.json();
+        if (!baleResponse.ok || result?.ok !== true) {
+          return json({ ok: false, error: "bale_api_rejected_photo" }, 502, cors);
+        }
+
+        return json({
+          ok: true,
+          message: "تصویر و توضیحات با موفقیت به کانال ارسال شد.",
+          message_id: result?.result?.message_id ?? null
+        }, 200, cors);
+      } catch {
+        return json({ ok: false, error: "bale_api_unavailable" }, 502, cors);
+      }
+    }
+
     if (url.pathname !== "/api/send" || request.method !== "POST") {
       return json({ ok: false, error: "not_found" }, 404, cors);
     }
