@@ -28,7 +28,7 @@ jobs:
         run: |
           set -euo pipefail
           HEALTH="$(curl -fsS --max-time 15 https://maadiran-publisher-api.nextmindone.workers.dev/health || true)"
-          READY="$(printf '%s' "$HEALTH" | jq -r '.configured.queue // false')"
+          READY="$(printf '%s' "$HEALTH" | jq -r '.configured.queue // false' 2>/dev/null || echo false)"
           if [ "$READY" = "true" ]; then
             echo "needs_deploy=false" >> "$GITHUB_OUTPUT"
             echo "Scheduled publisher already deployed; skipping redeploy."
@@ -68,7 +68,7 @@ jobs:
           set -euo pipefail
           API="https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT/storage/kv/namespaces"
           LIST="$(curl -fsS -H "Authorization: Bearer $CF_TOKEN" "$API")"
-          ID="$(printf '%s' "$LIST" | jq -r '.result[] | select(.title=="MAADIRAN_QUEUE") | .id' | head -n1)"
+          ID="$(printf '%s' "$LIST" | jq -r '(.result // [])[] | select(.title=="MAADIRAN_QUEUE") | .id' | head -n1)"
           if [ -z "$ID" ]; then
             CREATED="$(curl -fsS -X POST -H "Authorization: Bearer $CF_TOKEN" -H "Content-Type: application/json" --data '{"title":"MAADIRAN_QUEUE"}' "$API")"
             if [ "$(printf '%s' "$CREATED" | jq -r '.success')" != "true" ]; then
