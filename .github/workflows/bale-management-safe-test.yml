@@ -1,0 +1,76 @@
+name: Verify reversible Bale channel management operations
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/bale-management-safe-test.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-management:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Test invite lifecycle and pin/unpin/delete permissions
+        shell: bash
+        env:
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+          WORKER_URL: https://maadiran-publisher-api.nextmindone.workers.dev
+        run: |
+          set -euo pipefail
+          test -n "$ADMIN_PASSWORD"
+          auth=(-H "Authorization: Bearer $ADMIN_PASSWORD" -H "Content-Type: application/json")
+          invite=""
+          message_id=""
+
+          cleanup() {
+            if [ -n "$message_id" ]; then
+              curl -sS --max-time 20 -X POST "$WORKER_URL/api/manage" "${auth[@]}" \
+                --data "$(jq -n --argjson id "$message_id" '{method:"unpinChatMessage",params:{message_id:$id}}')" >/dev/null || true
+              curl -sS --max-time 20 -X POST "$WORKER_URL/api/manage" "${auth[@]}" \
+                --data "$(jq -n --argjson id "$message_id" '{method:"deleteMessage",params:{message_id:$id}}')" >/dev/null || true
+            fi
+            if [ -n "$invite" ]; then
+              curl -sS --max-time 20 -X POST "$WORKER_URL/api/manage" "${auth[@]}" \
+                --data "$(jq -n --arg link "$invite" '{method:"revokeChatInviteLink",params:{invite_link:$link}}')" >/dev/null || true
+            fi
+          }
+          trap cleanup EXIT
+
+          CREATED="$(curl -fsS --fail-with-body --max-time 30 -X POST "$WORKER_URL/api/manage" "${auth[@]}" \
+            --data '{"method":"createChatInviteLink","params":{"name":"automation-safe-test","member_limit":1}}')"
+          echo "$CREATED" | jq -e '.ok == true and (.result.invite_link | type == "string")' >/dev/null
+          invite="$(echo "$CREATED" | jq -r '.result.invite_link')"
+          echo "INVITE_CREATE_OK"
+
+          REVOKED="$(curl -fsS --fail-with-body --max-time 30 -X POST "$WORKER_URL/api/manage" "${auth[@]}" \
+            --data "$(jq -n --arg link "$invite" '{method:"revokeChatInviteLink",params:{invite_link:$link}}')")"
+          echo "$REVOKED" | jq -e '.ok == true and .result.is_revoked == true' >/dev/null
+          invite=""
+          echo "INVITE_REVOKE_OK"
+
+          SENT="$(curl -fsS --fail-with-body --max-time 30 -X POST "$WORKER_URL/api/send" \
+            -H "Authorization: Bearer $ADMIN_PASSWORD" -H "Content-Type: application/json" \
+            --data '{"text":"🧪 آزمون موقت مجوزهای مدیریتی کانال مادیران؛ این پیام بلافاصله پاک می‌شود."}')"
+          echo "$SENT" | jq -e '.ok == true and (.message_id | numbers)' >/dev/null
+          message_id="$(echo "$SENT" | jq -r '.message_id')"
+
+          PINNED="$(curl -fsS --fail-with-body --max-time 30 -X POST "$WORKER_URL/api/manage" "${auth[@]}" \
+            --data "$(jq -n --argjson id "$message_id" '{method:"pinChatMessage",params:{message_id:$id,disable_notification:true}}')")"
+          echo "$PINNED" | jq -e '.ok == true' >/dev/null
+          echo "PIN_OK"
+
+          UNPINNED="$(curl -fsS --fail-with-body --max-time 30 -X POST "$WORKER_URL/api/manage" "${auth[@]}" \
+            --data "$(jq -n --argjson id "$message_id" '{method:"unpinChatMessage",params:{message_id:$id}}')")"
+          echo "$UNPINNED" | jq -e '.ok == true' >/dev/null
+          echo "UNPIN_OK"
+
+          DELETED="$(curl -fsS --fail-with-body --max-time 30 -X POST "$WORKER_URL/api/manage" "${auth[@]}" \
+            --data "$(jq -n --argjson id "$message_id" '{method:"deleteMessage",params:{message_id:$id}}')")"
+          echo "$DELETED" | jq -e '.ok == true' >/dev/null
+          message_id=""
+          echo "DELETE_OK"
+          echo "RESULT: invite creation/revocation and pin/unpin/delete all succeeded; temporary objects cleaned up."
